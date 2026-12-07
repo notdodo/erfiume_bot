@@ -32,6 +32,10 @@ fn build_handler() -> UpdateHandler<RequestError> {
                         .filter_command::<commands::Command>()
                         .endpoint(commands::commands_handler),
                 )
+                .branch(
+                    dptree::filter_map(commands::command_from_keyboard)
+                        .endpoint(commands::commands_handler),
+                )
                 .branch(dptree::endpoint(|msg, bot, dynamodb_client| async move {
                     commands::message_handler(&bot, &msg, &dynamodb_client).await?;
                     respond(())

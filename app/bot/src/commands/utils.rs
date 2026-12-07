@@ -1,9 +1,10 @@
 use erfiume_dynamodb::alerts as dynamo_alerts;
 use erfiume_dynamodb::{ALERT_ACTIVE, ALERT_COOLDOWN_MILLIS};
 use teloxide::{
-    payloads::SendMessageSetters,
+    payloads::{SendMessage, SendMessageSetters},
     prelude::{Bot, Requester},
-    types::{Chat, LinkPreviewOptions, Message, ParseMode, ReplyMarkup},
+    requests::JsonRequest,
+    types::{Chat, ChatId, LinkPreviewOptions, Message, ParseMode, ReplyMarkup, ThreadId},
 };
 
 pub(crate) fn escape_markdown_v2(text: &str) -> String {
@@ -48,18 +49,7 @@ pub(crate) async fn send_message(
     preview_options: LinkPreviewOptions,
     text: &str,
 ) -> Result<teloxide::prelude::Message, teloxide::RequestError> {
-    if let Some(thread_id) = msg.thread_id {
-        bot.send_message(msg.chat.id, escape_markdown_v2(text))
-            .link_preview_options(preview_options)
-            .message_thread_id(thread_id)
-            .parse_mode(ParseMode::MarkdownV2)
-            .await
-    } else {
-        bot.send_message(msg.chat.id, escape_markdown_v2(text))
-            .link_preview_options(preview_options)
-            .parse_mode(ParseMode::MarkdownV2)
-            .await
-    }
+    send_message_request(bot, msg.chat.id, msg.thread_id, preview_options, text).await
 }
 
 pub(crate) async fn send_message_with_markup(
@@ -69,19 +59,25 @@ pub(crate) async fn send_message_with_markup(
     text: &str,
     reply_markup: impl Into<ReplyMarkup>,
 ) -> Result<teloxide::prelude::Message, teloxide::RequestError> {
-    if let Some(thread_id) = msg.thread_id {
-        bot.send_message(msg.chat.id, escape_markdown_v2(text))
-            .link_preview_options(preview_options)
-            .message_thread_id(thread_id)
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-    } else {
-        bot.send_message(msg.chat.id, escape_markdown_v2(text))
-            .link_preview_options(preview_options)
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
+    send_message_request(bot, msg.chat.id, msg.thread_id, preview_options, text)
+        .reply_markup(reply_markup)
+        .await
+}
+
+pub(crate) fn send_message_request(
+    bot: &Bot,
+    chat_id: ChatId,
+    thread_id: Option<ThreadId>,
+    preview_options: LinkPreviewOptions,
+    text: &str,
+) -> JsonRequest<SendMessage> {
+    let request = bot
+        .send_message(chat_id, escape_markdown_v2(text))
+        .link_preview_options(preview_options)
+        .parse_mode(ParseMode::MarkdownV2);
+    match thread_id {
+        Some(thread_id) => request.message_thread_id(thread_id),
+        None => request,
     }
 }
 
