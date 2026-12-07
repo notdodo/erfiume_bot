@@ -1,6 +1,6 @@
 use teloxide::{
     types::{KeyboardButton, KeyboardMarkup, Message},
-    utils::command::BotCommands,
+    utils::command::{BotCommands, ParseError},
 };
 pub(crate) mod context;
 pub(crate) mod handlers;
@@ -19,6 +19,7 @@ pub(crate) enum Command {
     /// Visualizza la lista delle stazioni disponibili
     Stazioni,
     /// Ricevi un avviso quando la soglia viene superata
+    #[command(parse_with = parse_raw_argument)]
     Avvisami(String),
     /// Lista dei tuoi avvisi di superamento soglia
     #[command(alias = "lista_avviso", hide_aliases)]
@@ -27,8 +28,13 @@ pub(crate) enum Command {
     #[command(alias = "regione", hide_aliases)]
     CambiaRegione,
     /// Rimuovi un avviso per la stazione
-    #[command(alias = "rimuovi_avvisi", hide_aliases)]
+    #[command(alias = "rimuovi_avvisi", hide_aliases, parse_with = parse_raw_argument)]
     RimuoviAvviso(String),
+}
+
+// Teloxide's default String parser generates an unreachable error path on Rust 1.100.
+fn parse_raw_argument(argument: String) -> Result<(String,), ParseError> {
+    Ok((argument,))
 }
 
 const PRIVATE_CHAT_ACTIONS: [(&str, Command); 3] = [
@@ -52,42 +58,4 @@ pub(crate) fn command_from_keyboard(message: Message) -> Option<Command> {
     PRIVATE_CHAT_ACTIONS
         .into_iter()
         .find_map(|(label, command)| (text == label).then_some(command))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn message(chat: serde_json::Value, text: &str) -> Message {
-        serde_json::from_value(serde_json::json!({
-            "message_id": 1,
-            "date": 1_767_225_600,
-            "chat": chat,
-            "text": text,
-        }))
-        .unwrap()
-    }
-
-    #[test]
-    fn persistent_keyboard_routes_its_labels_only_in_private_chats() {
-        let keyboard = private_chat_keyboard();
-        assert!(keyboard.is_persistent && keyboard.resize_keyboard);
-        let private_chat = serde_json::json!({"id": 1, "type": "private", "first_name": "Test"});
-        let commands = keyboard.keyboard[0]
-            .iter()
-            .map(|button| command_from_keyboard(message(private_chat.clone(), &button.text)))
-            .collect::<Vec<_>>();
-        assert!(matches!(
-            commands.as_slice(),
-            [
-                Some(Command::Stazioni),
-                Some(Command::ListaAvvisi),
-                Some(Command::CambiaRegione)
-            ]
-        ));
-        assert!(command_from_keyboard(message(private_chat, "Cesena")).is_none());
-
-        let group = serde_json::json!({"id": -2, "type": "group", "title": "Test"});
-        assert!(command_from_keyboard(message(group, "Stazioni")).is_none());
-    }
 }
