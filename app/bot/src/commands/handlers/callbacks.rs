@@ -1,15 +1,16 @@
 use super::regions::{parse_region_callback_data, regions_config};
-use crate::commands::utils;
+use crate::commands::{private_chat_keyboard, utils};
 use crate::logging;
 use aws_sdk_dynamodb::Client as DynamoDbClient;
 use chrono::Utc;
 use erfiume_core::config::{CHATS_TABLE_NAME_ENV_NAME, env_var};
 use erfiume_dynamodb::chats as dynamo_chats;
-use teloxide::payloads::{AnswerCallbackQuerySetters, EditMessageTextSetters, SendMessageSetters};
-use teloxide::prelude::{Bot, Requester};
-use teloxide::types::{
-    CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, MaybeInaccessibleMessage, ParseMode,
+use teloxide::payloads::{
+    AnswerCallbackQuerySetters, EditMessageReplyMarkupSetters, EditMessageTextSetters,
+    SendMessageSetters,
 };
+use teloxide::prelude::{Bot, Requester};
+use teloxide::types::{CallbackQuery, InlineKeyboardMarkup, MaybeInaccessibleMessage, ParseMode};
 
 pub(crate) async fn callback_query_handler(
     bot: Bot,
@@ -106,36 +107,43 @@ pub(crate) async fn callback_query_handler(
         "Perfetto! Regione selezionata: {}.\n\nScrivi il nome di una stazione (e.g. `Cesena` o /Pianello) o usa /stazioni.",
         region.label
     );
-    let edit_result = bot
-        .edit_message_text(
-            message.chat().id,
+    let confirmation_request = || {
+        utils::send_message_request(
+            &bot,
+            chat.id,
+            message.regular_message().and_then(|msg| msg.thread_id),
+            utils::link_preview_disabled(),
+            &confirmation,
+        )
+    };
+
+    let cleared_keyboard = InlineKeyboardMarkup::default();
+    let is_private = chat.is_private();
+    let edit_result = if is_private {
+        confirmation_request()
+            .reply_markup(private_chat_keyboard())
+            .await?;
+        bot.edit_message_reply_markup(chat.id, message.id())
+            .reply_markup(cleared_keyboard)
+            .await
+    } else {
+        bot.edit_message_text(
+            chat.id,
             message.id(),
             utils::escape_markdown_v2(&confirmation),
         )
         .parse_mode(ParseMode::MarkdownV2)
-        .reply_markup(InlineKeyboardMarkup::new(
-            Vec::<Vec<InlineKeyboardButton>>::new(),
-        ))
-        .await;
+        .reply_markup(cleared_keyboard)
+        .await
+    };
     if let Err(err) = edit_result {
         callback_logger.error(
             "message.edit_failed",
             &err,
             "Failed to edit region selection message",
         );
-        if let Some(regular_message) = message.regular_message() {
-            utils::send_message(
-                &bot,
-                regular_message,
-                utils::link_preview_disabled(),
-                &confirmation,
-            )
-            .await?;
-        } else {
-            bot.send_message(message.chat().id, utils::escape_markdown_v2(&confirmation))
-                .link_preview_options(utils::link_preview_disabled())
-                .parse_mode(ParseMode::MarkdownV2)
-                .await?;
+        if !is_private {
+            confirmation_request().await?;
         }
     }
 

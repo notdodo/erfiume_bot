@@ -82,12 +82,6 @@ impl<'a> CommandHandler<'a> {
     }
 
     pub(super) async fn send_text(&self, text: &str) -> Result<(), teloxide::RequestError> {
-        if self.msg.chat.is_private() {
-            return self
-                .send_text_with_markup(text, private_chat_keyboard())
-                .await;
-        }
-
         utils::send_message(self.bot, self.msg, self.link_preview_options.clone(), text).await?;
         Ok(())
     }
@@ -138,45 +132,34 @@ impl<'a> CommandHandler<'a> {
                     &err,
                     "Missing regions configuration",
                 );
-                self.send_text("Configurazione non disponibile. Riprova più tardi.")
-                    .await?;
-                return Ok(());
+                return self
+                    .send_text("Configurazione non disponibile. Riprova più tardi.")
+                    .await;
             }
         };
 
         let region = match load_region_for_chat(&self.ctx, &self.logger, regions).await {
             Ok(region) => region,
-            Err(message) => {
-                self.send_text(message).await?;
-                return Ok(());
-            }
+            Err(message) => return self.send_text(message).await,
         };
 
-        let has_region = region.is_some();
-        let region_prompt = "Seleziona la regione da monitorare:";
-        if !has_region && self.msg.chat.is_private() {
-            self.send_text(&format!("{intro}\n\n{}", Command::descriptions()))
-                .await?;
+        let descriptions = Command::descriptions();
+        let Some(region) = region else {
+            let text = format!("{intro}\n\nSeleziona la regione da monitorare:\n\n{descriptions}");
             return self
-                .send_text_with_markup(region_prompt, region_keyboard(regions))
+                .send_text_with_markup(&text, region_keyboard(regions))
                 .await;
-        }
-
-        let text = if let Some(region) = region {
-            format!(
-                "{intro}\nRegione attuale: {}.\n\n{}",
-                region.label,
-                Command::descriptions()
-            )
-        } else {
-            format!("{intro}\n\n{region_prompt}\n\n{}", Command::descriptions())
         };
 
-        if has_region {
-            self.send_text(&text).await
-        } else {
-            self.send_text_with_markup(&text, region_keyboard(regions))
+        let text = format!(
+            "{intro}\nRegione attuale: {}.\n\n{descriptions}",
+            region.label
+        );
+        if self.msg.chat.is_private() {
+            self.send_text_with_markup(&text, private_chat_keyboard())
                 .await
+        } else {
+            self.send_text(&text).await
         }
     }
 
