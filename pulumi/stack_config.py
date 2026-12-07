@@ -25,7 +25,7 @@ class StackConfig:
         """Build stack configuration from project defaults and Pulumi secrets."""
         return cls(
             resources_prefix="erfiume",
-            sync_minutes_rate_medium=2 * 60,
+            sync_minutes_rate_medium=1 * 60,
             sync_minutes_rate_emergency=20,
             emergency=False,
             custom_domain_name="erfiume.thedodo.xyz",
