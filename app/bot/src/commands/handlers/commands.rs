@@ -11,7 +11,7 @@ use teloxide::prelude::Bot;
 use teloxide::types::{LinkPreviewOptions, Message, ReplyMarkup};
 use teloxide::utils::command::BotCommands;
 
-use super::super::Command;
+use super::super::{Command, private_chat_keyboard};
 
 pub(crate) async fn commands_handler(
     bot: Bot,
@@ -82,6 +82,12 @@ impl<'a> CommandHandler<'a> {
     }
 
     pub(super) async fn send_text(&self, text: &str) -> Result<(), teloxide::RequestError> {
+        if self.msg.chat.is_private() {
+            return self
+                .send_text_with_markup(text, private_chat_keyboard())
+                .await;
+        }
+
         utils::send_message(self.bot, self.msg, self.link_preview_options.clone(), text).await?;
         Ok(())
     }
@@ -147,6 +153,15 @@ impl<'a> CommandHandler<'a> {
         };
 
         let has_region = region.is_some();
+        let region_prompt = "Seleziona la regione da monitorare:";
+        if !has_region && self.msg.chat.is_private() {
+            self.send_text(&format!("{intro}\n\n{}", Command::descriptions()))
+                .await?;
+            return self
+                .send_text_with_markup(region_prompt, region_keyboard(regions))
+                .await;
+        }
+
         let text = if let Some(region) = region {
             format!(
                 "{intro}\nRegione attuale: {}.\n\n{}",
@@ -154,10 +169,7 @@ impl<'a> CommandHandler<'a> {
                 Command::descriptions()
             )
         } else {
-            format!(
-                "{intro}\n\nSeleziona la regione da monitorare:\n\n{}",
-                Command::descriptions()
-            )
+            format!("{intro}\n\n{region_prompt}\n\n{}", Command::descriptions())
         };
 
         if has_region {
