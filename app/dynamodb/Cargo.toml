@@ -9,5 +9,4 @@ edition.workspace = true
 anyhow.workspace = true
 aws-sdk-dynamodb.workspace = true
 erfiume-core = { path = "../core" }
-chrono.workspace = true
-chrono-tz.workspace = true
+jiff.workspace = true

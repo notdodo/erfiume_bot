@@ -15,10 +15,9 @@ aws-sdk-dynamodb = { version = "1.134.0", default-features = false, features = [
     "default-https-client",
     "rt-tokio",
 ] }
-chrono = "0.4.45"
-chrono-tz = "0.10.4"
 fastrand = "2.5.0"
 futures = "0.3.34"
+jiff = { version = "1.1.1", features = ["static"] }
 lambda_runtime = "1.5.0"
 reqwest = { version = "0.13.5", default-features = false, features = [
     "json",
