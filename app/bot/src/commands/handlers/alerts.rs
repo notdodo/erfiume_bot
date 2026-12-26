@@ -3,10 +3,10 @@ use super::parsing::{parse_station_arg, parse_station_threshold_args};
 use super::regions::ensure_region_selected;
 use crate::commands::utils::format_alert_status;
 use crate::station;
-use chrono::Utc;
 use erfiume_core::config::{ALERTS_TABLE_NAME_ENV_NAME, env_var, stations_scan_page_size_from_env};
 use erfiume_dynamodb::alerts as dynamo_alerts;
 use erfiume_dynamodb::utils::current_time_millis;
+use jiff::Timestamp;
 
 pub(super) async fn handle_lista_avvisi(
     handler: &CommandHandler<'_>,
@@ -292,7 +292,7 @@ pub(super) async fn handle_avvisami(
         }
     }
 
-    let created_at = Utc::now().timestamp();
+    let created_at = Timestamp::now().as_second();
     if let Err(err) = dynamo_alerts::upsert_alert(
         handler.dynamodb(),
         &alerts_table_name,

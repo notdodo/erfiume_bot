@@ -2,9 +2,9 @@ use super::regions::{parse_region_callback_data, regions_config};
 use crate::commands::{private_chat_keyboard, utils};
 use crate::logging;
 use aws_sdk_dynamodb::Client as DynamoDbClient;
-use chrono::Utc;
 use erfiume_core::config::{CHATS_TABLE_NAME_ENV_NAME, env_var};
 use erfiume_dynamodb::chats as dynamo_chats;
+use jiff::Timestamp;
 use teloxide::payloads::{
     AnswerCallbackQuerySetters, EditMessageReplyMarkupSetters, EditMessageTextSetters,
     SendMessageSetters,
@@ -72,7 +72,7 @@ pub(crate) async fn callback_query_handler(
         last_name: chat.last_name().map(|value| value.to_string()),
         title: chat.title().map(|value| value.to_string()),
         region: None,
-        created_at: Utc::now().timestamp(),
+        created_at: Timestamp::now().as_second(),
     };
 
     if let Err(err) = dynamo_chats::upsert_chat_region(

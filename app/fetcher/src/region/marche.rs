@@ -3,12 +3,11 @@ use crate::alerts::{self, AlertsConfig};
 use crate::logging;
 use crate::region::{RegionError, RegionResult};
 use aws_sdk_dynamodb::Client as DynamoDbClient;
-use chrono::{Duration, Utc};
-use chrono_tz::Europe::Rome;
 use erfiume_core::config::StationsTablesConfig;
 use erfiume_dynamodb::UNKNOWN_THRESHOLD;
 use erfiume_dynamodb::stations::put_station_record;
 use futures::StreamExt;
+use jiff::{SignedDuration, Timestamp};
 use reqwest::Client as HTTPClient;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -70,16 +69,18 @@ impl Region for Marche {
         let alerts_config = AlertsConfig::from_env();
         let html = fetch_menu_html(http_client).await?;
         let sensors = parse_station_options(&html);
-        let end = Utc::now().with_timezone(&Rome);
-        let start = end - Duration::hours(LATEST_LOOKBACK_HOURS);
+        let rome = jiff::tz::get!("Europe/Rome");
+        let end = Timestamp::now().to_zoned_datetime(rome.clone());
+        let start = &end - SignedDuration::from_hours(LATEST_LOOKBACK_HOURS);
         let fmt = "%Y-%m-%d %H:%M";
-        let begin = start.format(fmt).to_string();
-        let end = end.format(fmt).to_string();
+        let begin = start.strftime(fmt).to_string();
+        let end = end.strftime(fmt).to_string();
 
-        let threshold_end = Utc::now().with_timezone(&Rome);
-        let threshold_start = threshold_end - Duration::days(THRESHOLD_LOOKBACK_DAYS);
-        let threshold_begin = threshold_start.format(fmt).to_string();
-        let threshold_end = threshold_end.format(fmt).to_string();
+        let threshold_end = Timestamp::now().to_zoned_datetime(rome);
+        let threshold_start =
+            &threshold_end - SignedDuration::from_hours(THRESHOLD_LOOKBACK_DAYS * 24);
+        let threshold_begin = threshold_start.strftime(fmt).to_string();
+        let threshold_end = threshold_end.strftime(fmt).to_string();
 
         // Series, thresholds, and metadata are independent, so fetch them together.
         let (series_result, max_thresholds, station_meta) = tokio::join!(
@@ -377,7 +378,7 @@ async fn fetch_thresholds_chunk(
 }
 
 fn extract_latest_values(series: Vec<MarcheSeries>) -> HashMap<String, (i64, f64)> {
-    let now_ms = Utc::now().timestamp_millis();
+    let now_ms = Timestamp::now().as_millisecond();
     let mut values = HashMap::new();
     for entry in series {
         let Some(sensor_id) = extract_sensor_id_from_series_name(&entry.name) else {

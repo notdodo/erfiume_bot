@@ -1,5 +1,4 @@
-use chrono::{DateTime, TimeZone};
-use chrono_tz::Europe::Rome;
+use jiff::Timestamp;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::UNKNOWN_THRESHOLD;
@@ -22,9 +21,10 @@ pub fn format_station_message(
     let timestamp_formatted = timestamp_millis
         .and_then(|timestamp| {
             let timestamp_secs = timestamp / 1000;
-            let naive_datetime = DateTime::from_timestamp(timestamp_secs, 0)?;
-            let datetime_in_tz = Rome.from_utc_datetime(&naive_datetime.naive_utc());
-            Some(datetime_in_tz.format("%d-%m-%Y %H:%M").to_string())
+            let datetime_in_tz = Timestamp::from_second(timestamp_secs)
+                .ok()?
+                .to_zoned_datetime(jiff::tz::get!("Europe/Rome"));
+            Some(datetime_in_tz.strftime("%d-%m-%Y %H:%M").to_string())
         })
         .unwrap_or_else(|| "non disponibile".to_string());
 
@@ -78,5 +78,31 @@ fn format_threshold(value: f64) -> String {
         "non disponibile".to_string()
     } else {
         format!("{value:.2}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_timestamp_in_rome_timezone() {
+        // 2024-01-15 12:00:00 UTC -> 13:00 CET
+        let msg = format_station_message("X", Some(1.0), 2.0, 3.0, 4.0, Some(1_705_320_000_000));
+        assert!(
+            msg.ends_with("Ultimo rilevamento: 15-01-2024 13:00"),
+            "{msg}"
+        );
+        // 2024-07-15 12:00:00 UTC -> 14:00 CEST
+        let msg = format_station_message("X", Some(1.0), 2.0, 3.0, 4.0, Some(1_721_044_800_000));
+        assert!(
+            msg.ends_with("Ultimo rilevamento: 15-07-2024 14:00"),
+            "{msg}"
+        );
+        let msg = format_station_message("X", None, 2.0, 3.0, 4.0, None);
+        assert!(
+            msg.ends_with("Ultimo rilevamento: non disponibile"),
+            "{msg}"
+        );
     }
 }

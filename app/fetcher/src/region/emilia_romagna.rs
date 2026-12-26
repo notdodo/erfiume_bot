@@ -6,10 +6,10 @@ use crate::{
     station::{Entry, Station, StationData},
 };
 use aws_sdk_dynamodb::Client as DynamoDbClient;
-use chrono::{Duration, Utc};
 use erfiume_core::config::StationsTablesConfig;
 use erfiume_dynamodb::stations::put_station_record;
 use futures::StreamExt;
+use jiff::{Timestamp, ToSpan, tz::TimeZone};
 use reqwest::Client as HTTPClient;
 use serde_json::Value;
 
@@ -227,11 +227,11 @@ async fn fetch_station_metadata(
     api_base: &str,
     station_id: &str,
 ) -> Result<Option<EmiliaRomagnaMeta>, RegionError> {
-    let end = Utc::now().date_naive();
-    let start = end - Duration::days(2);
+    let end = Timestamp::now().to_zoned_datetime(TimeZone::UTC).date();
+    let start = end - 2.days();
     let fmt = "%Y-%m-%d";
-    let start = start.format(fmt).to_string();
-    let end = end.format(fmt).to_string();
+    let start = start.strftime(fmt).to_string();
+    let end = end.strftime(fmt).to_string();
     let r_param = format!("{station_id}/{GRAFICO_VARIABILE}/{start}/{end}");
     let url = format!(
         "{api_base}{GRAFICO_PATH}?p_p_id=AllertaGraficoPortlet&p_p_lifecycle=0&\

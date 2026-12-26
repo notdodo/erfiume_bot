@@ -2,9 +2,9 @@ use crate::commands::utils::chat_type_name;
 use crate::logging;
 use anyhow::Error;
 use aws_sdk_dynamodb::Client as DynamoDbClient;
-use chrono::Utc;
 use erfiume_core::config::{CHATS_TABLE_NAME_ENV_NAME, env_var};
 use erfiume_dynamodb::chats as dynamo_chats;
+use jiff::Timestamp;
 use teloxide::types::Message;
 use tokio::sync::Mutex;
 
@@ -169,7 +169,7 @@ impl ChatContext {
             last_name: presence_data.last_name,
             title: presence_data.title,
             region: None,
-            created_at: Utc::now().timestamp(),
+            created_at: Timestamp::now().as_second(),
         };
 
         if let Err(err) =
